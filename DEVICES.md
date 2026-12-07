@@ -989,6 +989,7 @@ of device.
 - Enbrighten Curtain lights
 - EZValo Smart desk lamp
 - Fancy LEDs screen sync light 2.0
+- Fancy LEDs FSB1P2.1 single HDMI sync box
 - Feit dimmer (may work with other brands that just have a switch, dimmer and
   optional minimum brightness and bulb type)
 - Feit OneSync Smart Bridge lighting controller
