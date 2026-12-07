@@ -367,7 +367,15 @@ class TuyaLocalLight(TuyaLocalEntity, LightEntity):
             ATTR_HS_COLOR in params
             or (ATTR_BRIGHTNESS in params and self._brightness_control_by_hsv())
         ):
-            if self.color_mode != ColorMode.HS:
+            # While an effect is active, color_mode falls back to hs, but
+            # the effect may ignore the colour, so a new colour on its own
+            # must switch the mode back to hs.
+            if self.color_mode != ColorMode.HS or (
+                ATTR_HS_COLOR in params
+                and ATTR_EFFECT not in params
+                and self._color_mode_dps
+                and self.raw_color_mode != ColorMode.HS
+            ):
                 color_mode = ColorMode.HS
 
             hs = params.get(ATTR_HS_COLOR, self.hs_color or (0, 0))

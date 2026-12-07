@@ -402,3 +402,72 @@ async def test_rgbhsv_invalid_colour_does_not_break_state_or_turn_on(
     dps["1"] = False
     await light.async_turn_on(hs_color=(0, 100), brightness=255)
     mock_device.async_set_properties.assert_called_once_with({"1": True})
+
+
+def _effect_in_color_mode_light(dps):
+    mock_device = AsyncMock()
+    mock_device.get_property = Mock()
+    mock_device.get_property.side_effect = lambda arg: dps.get(arg)
+    config = TuyaEntityConfig(
+        Mock(),
+        {
+            "entity": "light",
+            "dps": [
+                {"id": "1", "name": "switch", "type": "boolean"},
+                {
+                    "id": "2",
+                    "name": "color_mode",
+                    "type": "string",
+                    "mapping": [
+                        {"dps_val": "colour", "value": "hs"},
+                        {"dps_val": "scene", "value": "Scene"},
+                    ],
+                },
+                {
+                    "id": "3",
+                    "name": "rgbhsv",
+                    "type": "hex",
+                    "format": [
+                        {"name": "h", "bytes": 2, "range": {"min": 0, "max": 360}},
+                        {"name": "s", "bytes": 2, "range": {"min": 0, "max": 1000}},
+                        {"name": "v", "bytes": 2, "range": {"min": 0, "max": 1000}},
+                    ],
+                },
+            ],
+        },
+    )
+    return mock_device, TuyaLocalLight(mock_device, config)
+
+
+@pytest.mark.asyncio
+async def test_setting_colour_during_effect_switches_to_hs():
+    """A colour chosen while an effect runs must switch the mode to hs.
+
+    The effect reports as hs mode, since HA needs a color mode, but the
+    device ignores the colour until the mode is changed.
+    """
+    dps = {"1": True, "2": "scene", "3": "000003e803e8"}
+    mock_device, light = _effect_in_color_mode_light(dps)
+    assert light.color_mode == "hs"
+    assert light.effect == "Scene"
+    await light.async_turn_on(hs_color=(120, 100))
+    mock_device.async_set_properties.assert_called_once_with(
+        {"3": "007803e803e8", "2": "colour"}
+    )
+
+
+@pytest.mark.asyncio
+async def test_setting_colour_in_hs_mode_leaves_mode_alone():
+    dps = {"1": True, "2": "colour", "3": "000003e803e8"}
+    mock_device, light = _effect_in_color_mode_light(dps)
+    await light.async_turn_on(hs_color=(120, 100))
+    mock_device.async_set_properties.assert_called_once_with({"3": "007803e803e8"})
+
+
+@pytest.mark.asyncio
+async def test_setting_brightness_during_effect_keeps_effect():
+    dps = {"1": True, "2": "scene", "3": "000003e803e8"}
+    mock_device, light = _effect_in_color_mode_light(dps)
+    await light.async_turn_on(brightness=128)
+    sent = mock_device.async_set_properties.call_args.args[0]
+    assert "2" not in sent
